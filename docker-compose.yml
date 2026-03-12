@@ -1,0 +1,123 @@
+version: "3.8"
+
+services:
+  # PostgreSQL database for both Odoo and Rails
+  db:
+    image: postgres:15
+    container_name: odoo_postgres
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Odoo ERP system
+  odoo:
+    image: odoo:16
+    container_name: odoo_server
+    ports:
+      - "8069:8069"
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: odoo
+      POSTGRES_DB: odoo_db
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - odoo_data:/var/lib/odoo
+
+  # Redis for background jobs (Sidekiq)
+  redis:
+    image: redis:7-alpine
+    container_name: odoo_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Rails backend API
+  rails:
+    build:
+      context: ./automation_engine
+      dockerfile: Dockerfile
+    container_name: odoo_rails
+    ports:
+      - "3000:3000"
+    environment:
+      RAILS_ENV: development
+      RAILS_LOG_TO_STDOUT: "true"
+      DATABASE_URL: postgresql://odoo:odoo@db:5432/automation_engine
+      REDIS_URL: redis://redis:6379/0
+      ODOO_URL: http://odoo:8069
+      ODOO_DB: odoo_db
+      ODOO_USERNAME: admin
+      ODOO_PASSWORD: admin
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      odoo:
+        condition: service_started
+    volumes:
+      - ./automation_engine:/app
+    command: bundle exec rails s -b 0.0.0.0
+
+  # Sidekiq background job processor
+  sidekiq:
+    build:
+      context: ./automation_engine
+      dockerfile: Dockerfile
+    container_name: odoo_sidekiq
+    environment:
+      RAILS_ENV: development
+      RAILS_LOG_TO_STDOUT: "true"
+      DATABASE_URL: postgresql://odoo:odoo@db:5432/automation_engine
+      REDIS_URL: redis://redis:6379/0
+      ODOO_URL: http://odoo:8069
+      ODOO_DB: odoo_db
+      ODOO_USERNAME: admin
+      ODOO_PASSWORD: admin
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./automation_engine:/app
+    command: bundle exec sidekiq -c 5 -v
+
+  # Optional: Python ML microservice
+  ml-service:
+    build:
+      context: ./ml_service
+      dockerfile: Dockerfile
+    container_name: odoo_ml_service
+    ports:
+      - "5000:5000"
+    environment:
+      FLASK_ENV: development
+    depends_on:
+      - rails
+    volumes:
+      - ./ml_service:/app
+
+volumes:
+  postgres_data:
+  odoo_data:
+  redis_data:
