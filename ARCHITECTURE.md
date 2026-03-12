@@ -32,8 +32,6 @@
                    │ :6379    │
                    └──────────┘
 
-        Optional ML Service (Flask)
-        Port: 5000
 ```
 
 ## Component Details

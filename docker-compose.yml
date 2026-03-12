@@ -1,18 +1,17 @@
-version: "3.8"
-
 services:
   # PostgreSQL database for both Odoo and Rails
   db:
     image: postgres:15
     container_name: odoo_postgres
     environment:
-      POSTGRES_DB: postgres
+      POSTGRES_DB: odoo_db
       POSTGRES_USER: odoo
       POSTGRES_PASSWORD: odoo
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/init-databases.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U odoo"]
       interval: 10s
@@ -29,7 +28,8 @@ services:
       HOST: db
       USER: odoo
       PASSWORD: odoo
-      POSTGRES_DB: odoo_db
+      # Odoo expects the database to be named "odoo" by default
+      POSTGRES_DB: odoo
     depends_on:
       db:
         condition: service_healthy
@@ -98,24 +98,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    volumes:
-      - ./automation_engine:/app
     command: bundle exec sidekiq -c 5 -v
-
-  # Optional: Python ML microservice
-  ml-service:
-    build:
-      context: ./ml_service
-      dockerfile: Dockerfile
-    container_name: odoo_ml_service
-    ports:
-      - "5000:5000"
-    environment:
-      FLASK_ENV: development
-    depends_on:
-      - rails
-    volumes:
-      - ./ml_service:/app
 
 volumes:
   postgres_data:

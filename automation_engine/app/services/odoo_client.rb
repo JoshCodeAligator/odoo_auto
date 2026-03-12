@@ -3,7 +3,7 @@ require "xmlrpc/client"
 class OdooClient
   def initialize
     @url = ENV["ODOO_URL"] || "http://localhost:8069"
-    @db = ENV["ODOO_DB"] || "odoo_db"
+    @db = ENV["ODOO_DB"] || "odoo"
     @username = ENV["ODOO_USERNAME"] || "admin"
     @password = ENV["ODOO_PASSWORD"] || "admin"
   end

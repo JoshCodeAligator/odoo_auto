@@ -10,6 +10,8 @@ gem "puma", "~> 5.0"
 
 # Background jobs
 gem "sidekiq", "~> 7.0"
+# temporary workaround: Sidekiq 7.3.x pulls connection_pool 3.x incompatible with scheduler
+gem "connection_pool", "~> 2.2"
 gem "redis", "~> 5.0"
 
 # HTTP client for Odoo
